@@ -50,6 +50,70 @@ cp agents/*.md ~/.claude/agents/
 
 macOS 建議用 `tmux -CC` 進 iTerm2 取得 split-pane 模式。
 
+## 使用方式
+
+### A. 最簡單：純 skill 模式（單一 session，不開 agent team）
+
+skill 安裝完成後，**直接在 Claude Code 對話中說觸發詞**：
+
+```
+幫我做「{topic}」的文獻回顧
+```
+
+或
+
+```
+整理 {topic} 的 paper，用 medical-literature-review 流程
+```
+
+Claude 會自動：
+1. 在指定資料夾下開 topic 子目錄
+2. 跑第一層搜尋 → 第二層下載 PDF + LlamaParse → ★ 第二輪深挖
+3. 寫初稿 → 第三層幻覺校正 → 標 📄 / 📌 交稿
+
+### B. 嚴格模式：啟用 Agent Team（建議大型 review 用）
+
+確認已完成上面「3. 啟用 Agent Teams」設定後。
+
+**啟動 Phase A（寫作）**：
+
+```
+建立 agent team 撰寫「{topic}」文獻回顧。
+依 medical-literature-review skill 的 Phase A 流程，
+spawn 7 個 teammate（outline-architect、literature-scout、
+fulltext-fetcher、deep-dive-scout、drafter、counter-advocate、style-editor）。
+工作目錄：{topic 資料夾絕對路徑}
+```
+
+**草稿完成後啟動 Phase B（敵對稽核）**：
+
+```
+spawn 4 個 teammate 做 Phase B 敵對稽核：
+citation-verifier、claim-auditor、cross-referencer 並行；
+arbitrator 收斂。全部 issue 歸零前不得 cleanup team。
+```
+
+**操作 teammate**：
+- `Shift+Down` 切換 teammate
+- `Enter` 看細節對話
+- `Esc` 中斷該 teammate 當前任務
+- `Ctrl+T` 切換 task list
+
+### C. 快速試水溫建議
+
+- 先用一個**小 topic**（5–10 篇引用）跑 A 模式驗證流程
+- 確認必要 MCP server 都接好（最低需求：PubMed + research_hub + LlamaParse）
+- 確認流程通了再對大 topic 啟動 B 模式（agent team 的 token 成本比單 session 高很多）
+
+### D. 觸發詞速查
+
+下列任一句都會喚起 skill：
+- 「幫我做 XX 的文獻回顧」
+- 「整理 XX 的 paper」
+- 「寫一篇 XX 的 review」
+- 「用 medical-literature-review 處理 XX」
+- 在 `醫學/` 子目錄內整理 topic 時自動套用
+
 ## 必要的 MCP servers
 
 本 skill 引用了下列 MCP 工具，使用前請先安裝對應 server：
