@@ -239,13 +239,64 @@ Lead 用名稱引用即可，不必每次重寫 system prompt。
 
 ---
 
+## 三向同步：本地 ↔ Notion ↔ Google Drive
+
+完成主文後，產物要同步到三個目的端，**本地為 source of truth**：
+
+### 目錄結構（鏡像式）
+```
+本地    Documents/Notion/醫學/{科別}/{topic 父}/{topic}/
+Notion  {對應父 page} → 新建 child page「{topic}」
+Drive   ~/Library/CloudStorage/GoogleDrive-*/我的雲端硬碟/醫學/{科別}/{topic 父}/{topic}/
+```
+
+三端的子結構固定為：
+- `{topic}.md` — 主文
+- `_citations_round{N}.md` — 各輪引用清單
+- `MISSING_FULLTEXT.md` — Polluted PDF / paywall 紀錄
+- `原始PDF/` — PDF + LlamaParse / pdftotext 轉的 MD
+- `SYNC_LINKS.md` — 三端路徑索引
+
+### 同步步驟
+1. **Notion**：
+   - `notion-search` 找父 page（例：`Hypothyroidism`、`T1DM`）
+   - `notion-create-pages` 以 `parent.page_id` 建 child；content 用主文 markdown
+   - 主文超過 API 單次限制 → 先建頁再用 `notion-update-page` 分段 append
+2. **Google Drive**（macOS Drive for Desktop 已掛載時）：
+   - `mkdir -p` 目標資料夾
+   - `cp` 主文 + `_citations_*.md` + `MISSING_FULLTEXT.md` + 整個 `原始PDF/`
+   - Drive 客戶端會自動上傳；不必另外呼叫 API
+3. **建立 `SYNC_LINKS.md`**：本地與 Drive 各放一份，內含三端路徑與 Notion page URL
+
+### 何時跳過某一端
+- Notion 無對應父頁 → 先問使用者要建在哪
+- Drive 未掛載 / 無對應帳號 → 改用 `rclone` 或寫 `SYNC_LINKS.md` 等使用者手動上傳
+
+### 文末 footer 慣例
+主文最後一行加：
+```
+*同步位置：本地 `{path}` ↔ Notion `{title}` ↔ Google Drive `{path}`*
+```
+
+---
+
+## LlamaParse credit 用盡的 fallback
+
+LlamaParse 是首選（agentic 解析品質佳），但有 credit 上限。若 batch 回 `Error 402: exceeded maximum number of credits`：
+- 改用 `pdftotext -layout {file}.pdf {file}.md`（poppler，macOS `brew install poppler`）
+- 品質次於 LlamaParse 但對 reference list / 表格仍可用；圖片 caption / 多欄複雜版型會劣化
+- **不論用哪個轉換器，都要肉眼驗證 PDF 第一頁標題與 metadata 一致** — 防 Polluted PDF 不分轉換工具
+
+---
+
 ## 套用 checklist（每個 topic 開工前過一次）
 
 - [ ] 第一層：PubMed + Scholar + OpenEvidence + Consensus 都跑過，產出引用清單
 - [ ] 第二層：清單上的論文嘗試 research_hub → Europe PMC → scihub，全 PDF 經 LlamaParse 轉 MD
-- [ ] 開檔肉眼驗證：每個 PDF 的標題 / 語言 / 作者與 metadata 一致（防案例 2）
+- [ ] 開檔肉眼驗證：每個 PDF 的標題 / 語言 / 作者與 metadata 一致（防 Polluted PDF）
 - [ ] **第二輪深挖**：每篇本地 MD 的 References 抽出，高頻共引者重跑第一層 + 第二層
-- [ ] 寫作：LLM 只引用本地 MD 內的論文與數字
-- [ ] 第三層稽核：DOI resolve + metadata 比對 + 數字 Grep + 12 類幻覺逐項過
+- [ ] 寫作：LLM 只引用本地 MD 內的論文與數字；案例的**人口學資訊（年齡、性別、BMI）必須 grep 對齊原文**，不能想當然
+- [ ] 第三層稽核：DOI resolve + metadata 比對 + 數字 Grep + 13 類幻覺逐項過
 - [ ] 標記 📄 / 📌；未過全文者寫進 `MISSING_FULLTEXT.md`
+- [ ] **三向同步**：本地 → Notion → Drive；建 `SYNC_LINKS.md`
 - [ ] 在 topic 資料夾留一份 `撰寫方法論.md` 紀錄當次套用結果（成品 % / 攔下的幻覺案例）
